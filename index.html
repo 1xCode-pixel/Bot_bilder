@@ -1,11 +1,170 @@
-<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Конструктор ботов</title>
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Конструктор ботов</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 20px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+    .sidebar {
+      width: 280px;
+      border-right: 1px solid #ddd;
+      padding: 10px;
+      overflow-y: auto;
+      background: #f5f5f5;
+    }
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 10px;
+    }
+    .bot-card {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 8px;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .editor, .canvas {
+      margin-top: 10px;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .canvas {
+      flex: 1;
+      position: relative;
+      overflow: auto;
+      border: 1px dashed #aaa;
+    }
+    .node {
+      position: absolute;
+      padding: 10px;
+      background: #fff;
+      border: 1px solid #aaa;
+      border-radius: 6px;
+      cursor: move;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    button {
+      margin: 4px 2px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <button onclick="createBot()">➕ Новый бот</button>
+    <div id="bots"></div>
+  </div>
+  <div class="main">
+    <header id="header">Конструктор ботов</header>
+    <div id="editor" class="editor" style="display:none">
+      <input id="botName" placeholder="Название бота"/>
+      <input id="botDesc" placeholder="Описание"/>
+      <button onclick="saveBot()">💾 Сохранить</button>
+      <button onclick="addNode()">➕ Добавить узел</button>
+    </div>
+    <div id="canvas" class="canvas"></div>
+  </div>
+
+  <script>
+    let bots = [];
+    let selected = null;
+
+    function renderBots(){
+      const list = document.getElementById("bots");
+      list.innerHTML = "";
+      bots.forEach(bot=>{
+        const div = document.createElement("div");
+        div.className = "bot-card";
+        div.innerHTML = "<b>"+bot.name+"</b><br><small>"+bot.description+"</small>";
+        div.onclick = ()=>selectBot(bot.id);
+        list.appendChild(div);
+      });
+    }
+
+    function createBot(){
+      const id = "bot-"+Date.now();
+      const bot = {id, name:"Новый бот", description:"", flow:[]};
+      bots.push(bot);
+      renderBots();
+      selectBot(id);
+    }
+
+    function selectBot(id){
+      selected = bots.find(b=>b.id===id);
+      document.getElementById("editor").style.display="block";
+      document.getElementById("botName").value=selected.name;
+      document.getElementById("botDesc").value=selected.description;
+      renderFlow();
+    }
+
+    function saveBot(){
+      if(!selected) return;
+      selected.name=document.getElementById("botName").value;
+      selected.description=document.getElementById("botDesc").value;
+      renderBots();
+    }
+
+    function addNode(){
+      if(!selected) return;
+      const node = {id:"n"+Date.now(), text:"Сообщение", x:50, y:50};
+      selected.flow.push(node);
+      renderFlow();
+    }
+
+    function renderFlow(){
+      const canvas=document.getElementById("canvas");
+      canvas.innerHTML="";
+      if(!selected) return;
+      selected.flow.forEach(n=>{
+        const div=document.createElement("div");
+        div.className="node";
+        div.style.left=n.x+"px";
+        div.style.top=n.y+"px";
+        div.innerText=n.text;
+        makeDraggable(div,n);
+        canvas.appendChild(div);
+      });
+    }
+
+    function makeDraggable(el,node){
+      let offsetX, offsetY, dragging=false;
+      el.onmousedown=(e)=>{
+        dragging=true;
+        offsetX=e.offsetX;
+        offsetY=e.offsetY;
+      };
+      el.onmouseup=()=>{dragging=false};
+      el.onmousemove=(e)=>{
+        if(!dragging) return;
+        node.x=e.offsetX;
+        node.y=e.offsetY;
+        el.style.left=node.x+"px";
+        el.style.top=node.y+"px";
+      };
+    }
+
+    renderBots();
+  </script>
+</body>
 </html>
+
