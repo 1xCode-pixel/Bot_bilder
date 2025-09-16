@@ -1,0 +1,256 @@
+<!-- client/index.html -->
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Bot Builder — Telegram</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Consolas,monospace;background:#000;color:#0ff;overflow-x:hidden}
+    #matrixCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1;display:block}
+    header{position:fixed;left:0;top:0;width:100%;display:flex;justify-content:space-between;align-items:center;padding:14px 32px;background:#000;z-index:10;border-bottom:1px solid rgba(0,255,200,0.06)}
+    .logo{font-weight:700;font-size:20px;color:#0ff}
+    main{max-width:1000px;margin:100px auto;padding:20px}
+    section{margin:18px 0;padding:20px;border-radius:12px;background:rgba(0,0,0,0.5);border-left:3px solid rgba(0,200,255,0.06)}
+    h2{color:#00e0ff;margin-bottom:12px}
+    input,button,select,textarea{display:block;width:100%;margin:8px 0;padding:10px;border-radius:6px;border:1px solid rgba(0,255,255,0.12);background:#000;color:#0ff}
+    label{font-size:13px;color:#0ff;opacity:0.9}
+    .row{display:flex;gap:12px}
+    .col{flex:1}
+    .small{width:200px}
+    .muted{color:rgba(0,255,255,0.6);font-size:13px}
+    .hidden{display:none}
+    .steps-list{margin-top:8px}
+    .step{border:1px solid rgba(0,255,255,0.06);padding:8px;border-radius:8px;margin-bottom:8px;background:rgba(0,0,0,0.4)}
+  </style>
+</head>
+<body>
+  <canvas id="matrixCanvas"></canvas>
+
+  <header>
+    <div class="logo">Bot Builder — Telegram</div>
+    <nav class="muted">Локальный демо • не храните токены в публичных репах</nav>
+  </header>
+
+  <main>
+    <!-- AUTH -->
+    <section id="authSection">
+      <h2>Вход / Регистрация</h2>
+      <div class="row">
+        <div class="col">
+          <label>Email</label>
+          <input id="email" placeholder="you@example.com" />
+        </div>
+        <div class="col small">
+          <label>Пароль</label>
+          <input id="pass" type="password" placeholder="пароль" />
+        </div>
+      </div>
+      <div class="row">
+        <button onclick="register()">Зарегистрироваться</button>
+        <button onclick="login()">Войти</button>
+      </div>
+      <div id="authMsg" class="muted"></div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="hidden">
+      <h2>Кабинет</h2>
+      <div>Вы вошли как <b id="userEmail"></b></div>
+      <label>BotFather токен</label>
+      <input id="token" placeholder="123456:ABC-DEF..." />
+      <div class="row">
+        <button onclick="saveToken()">Сохранить токен</button>
+        <button onclick="openConstructor()">Открыть конструктор</button>
+        <button onclick="logout()">Выйти</button>
+      </div>
+      <div id="tokenMsg" class="muted"></div>
+      <hr style="border-color:rgba(0,255,255,0.04);margin-top:16px"/>
+      <div id="myBotsWrap">
+        <h3>Мои боты (локально сохранённые)</h3>
+        <div id="myBots" class="muted">—</div>
+      </div>
+    </section>
+
+    <!-- CONSTRUCTOR -->
+    <section id="constructor" class="hidden">
+      <h2>Конструктор бота</h2>
+      <label>Тип бота</label>
+      <select id="botType">
+        <option value="welcome">Приветственный (welcome)</option>
+        <option value="echo">Эхо (echo)</option>
+        <option value="menu">Меню (menu)</option>
+        <option value="rules">Правила/триггеры (triggers)</option>
+      </select>
+
+      <div id="welcomeBlock" class="hidden">
+        <label>Текст приветствия</label>
+        <textarea id="welcomeText" rows="3">Привет! Я бот.</textarea>
+      </div>
+
+      <div id="menuBlock" class="hidden">
+        <label>Шаги меню (каждая строка: кнопка|ответ)</label>
+        <textarea id="menuSteps" rows="4" placeholder="Кнопка 1|Ответ 1\nКнопка 2|Ответ 2"></textarea>
+      </div>
+
+      <div id="triggersBlock" class="hidden">
+        <label>Триггеры (каждая строка: слово|ответ)</label>
+        <textarea id="triggerSteps" rows="4" placeholder="привет|Привет! Я бот\nцена|Стоимость 1000 руб"></textarea>
+      </div>
+
+      <div style="margin-top:12px" class="row">
+        <button onclick="createBot()">Запустить и сохранить бота</button>
+        <button onclick="goDashboard()">Назад</button>
+      </div>
+
+      <div id="createMsg" class="muted" style="margin-top:10px"></div>
+    </section>
+  </main>
+
+  <script>
+    // MATRIX
+    const canvas = document.getElementById('matrixCanvas');
+    const ctx = canvas.getContext('2d');
+    const letters = '01';
+    const fontSize = 16;
+    let cols = 0, drops = [];
+    function resize(){ canvas.width = innerWidth; canvas.height = innerHeight; cols = Math.floor(canvas.width / fontSize); drops = new Array(cols).fill(1); }
+    resize(); addEventListener('resize', resize);
+    function draw(){
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = '#00e0ff'; ctx.font = fontSize + 'px monospace';
+      for(let i=0;i<drops.length;i++){
+        const ch = letters.charAt(Math.floor(Math.random()*letters.length));
+        ctx.fillText(ch, i*fontSize, drops[i]*fontSize);
+        if(drops[i]*fontSize > canvas.height && Math.random()>0.975) drops[i]=0;
+        drops[i]++;
+      }
+    }
+    setInterval(draw,40);
+
+    // Simple auth (localStorage demo)
+    function register(){
+      const email = document.getElementById('email').value.trim();
+      const pass = document.getElementById('pass').value;
+      if(!email || !pass){ show('#authMsg','Заполните email и пароль'); return; }
+      if(localStorage.getItem('user:'+email)){ show('#authMsg','Пользователь уже существует — войдите'); return; }
+      localStorage.setItem('user:'+email, pass);
+      show('#authMsg','Регистрация успешна — войдите');
+    }
+    function login(){
+      const email = document.getElementById('email').value.trim();
+      const pass = document.getElementById('pass').value;
+      if(localStorage.getItem('user:'+email) === pass){
+        localStorage.setItem('session', email);
+        openDashboard(email);
+      } else show('#authMsg','Неверный логин/пароль');
+    }
+    function logout(){
+      localStorage.removeItem('session');
+      document.getElementById('authSection').classList.remove('hidden');
+      document.getElementById('dashboard').classList.add('hidden');
+      document.getElementById('constructor').classList.add('hidden');
+    }
+    function saveToken(){
+      const token = document.getElementById('token').value.trim();
+      const email = localStorage.getItem('session');
+      if(!email){ show('#tokenMsg','Надо войти'); return; }
+      if(!token){ show('#tokenMsg','Введите токен'); return; }
+      // store locally (demo). In prod — send to server and encrypt.
+      localStorage.setItem('token:'+email, token);
+      show('#tokenMsg','Токен сохранён (локально)');
+      refreshMyBots();
+    }
+    function openDashboard(email){
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+      document.getElementById('constructor').classList.add('hidden');
+      document.getElementById('userEmail').innerText = email;
+      document.getElementById('token').value = localStorage.getItem('token:'+email) || '';
+      refreshMyBots();
+    }
+    function show(sel, text){ document.querySelector(sel).innerText = text; setTimeout(()=>{ if(document.querySelector(sel).innerText===text) document.querySelector(sel).innerText=''; }, 4000); }
+    // auto-login
+    (function(){ const s = localStorage.getItem('session'); if(s) openDashboard(s); })();
+
+    // page controls
+    function openConstructor(){
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('dashboard').classList.add('hidden');
+      document.getElementById('constructor').classList.remove('hidden');
+    }
+    function goDashboard(){
+      const s = localStorage.getItem('session');
+      if(s) openDashboard(s);
+    }
+
+    // UI show/hide blocks based on bot type
+    document.getElementById('botType').addEventListener('change', (e)=>{
+      const v = e.target.value;
+      document.getElementById('welcomeBlock').classList.toggle('hidden', v!=='welcome');
+      document.getElementById('menuBlock').classList.toggle('hidden', v!=='menu');
+      document.getElementById('triggersBlock').classList.toggle('hidden', v!=='rules');
+    });
+
+    // create bot: build config, save locally and call server /api/create
+    async function createBot(){
+      const type = document.getElementById('botType').value;
+      const email = localStorage.getItem('session');
+      if(!email){ show('#createMsg','Надо войти'); return; }
+      const token = localStorage.getItem('token:'+email);
+      if(!token){ show('#createMsg','Сначала сохраните BotFather токен в кабинете'); return; }
+
+      const config = { type };
+      if(type === 'welcome') config.welcomeMessage = document.getElementById('welcomeText').value;
+      if(type === 'menu'){
+        const txt = document.getElementById('menuSteps').value.trim();
+        config.steps = txt.split('\n').map(line => {
+          const [btn, reply] = line.split('|').map(s => s ? s.trim() : '');
+          return { text: btn || 'btn', reply: reply || 'Ответ' };
+        }).filter(s => s.text);
+      }
+      if(type === 'rules'){
+        const txt = document.getElementById('triggerSteps').value.trim();
+        config.steps = txt.split('\n').map(line => {
+          const [trigger, reply] = line.split('|').map(s => s ? s.trim() : '');
+          return { trigger: trigger || '', reply: reply || '' };
+        }).filter(s => s.trigger);
+      }
+
+      // Save metadata locally (NOT token)
+      const storeKey = 'mybots:'+email;
+      const list = JSON.parse(localStorage.getItem(storeKey) || '[]');
+      list.push({ id: 'b'+Date.now(), created: new Date().toISOString(), type, config });
+      localStorage.setItem(storeKey, JSON.stringify(list));
+      refreshMyBots();
+
+      // Call server to create & run bot
+      try {
+        const resp = await fetch('/api/create', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, config })
+        });
+        const data = await resp.json();
+        if(resp.ok) show('#createMsg', 'Бот запущен и сохранён на сервере');
+        else show('#createMsg', 'Ошибка: ' + (data.error || resp.statusText));
+      } catch(err){
+        show('#createMsg', 'Ошибка запроса к серверу: ' + err.message);
+      }
+    }
+
+    function refreshMyBots(){
+      const email = localStorage.getItem('session');
+      if(!email){ document.getElementById('myBots').innerText = '-'; return; }
+      const list = JSON.parse(localStorage.getItem('mybots:'+email) || '[]');
+      const wrap = document.getElementById('myBots');
+      if(list.length===0){ wrap.innerText = 'Пусто'; return; }
+      wrap.innerHTML = list.map(b => `<div class="step"><b>${b.type}</b> — ${new Date(b.created).toLocaleString()}<div class="muted" style="margin-top:6px">${JSON.stringify(b.config)}</div></div>`).join('');
+    }
+
+    function openDashboardFromConstructor(){
+      goDashboard();
+    }
+  </script>
+</body>
+</html>
